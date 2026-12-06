@@ -1,0 +1,21 @@
+[package]
+name = "retro-vwifi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Retro Virtual Wi-Fi Engine : tunnel à faible latence entre deux RetroArch (netplay), P2P et relais"
+
+[dependencies]
+chacha20poly1305 = "0.11.0"
+getrandom = "0.4"
+hex = "0.4.3"
+kcp = "0.6.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.11.3"
+stunclient = { version = "0.4.2", default-features = false }
+thiserror = "2.0.21"
+ureq = { version = "3.6", default-features = false, features = ["native-tls"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"

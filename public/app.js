@@ -3,7 +3,7 @@
 const RECENT_KEY = "retro-recent";
 const RECENT_MAX = 12;
 
-const state = { library: null, system: "all", query: "", sort: "default" };
+const state = { library: null, system: "all", query: "", sort: "default", region: "all", platform: "all", favoritesOnly: false, limit: 64 };
 
 const els = {
   chips: document.getElementById("chips"),
@@ -19,6 +19,9 @@ const els = {
   recentList: document.getElementById("recent-list"),
   recentCount: document.getElementById("recent-count"),
   sort: document.getElementById("sort"),
+  region: document.getElementById("region"),
+  platform: document.getElementById("platform"),
+  more: document.getElementById("show-more"),
 };
 
 const REGION_LABELS = {
@@ -53,7 +56,7 @@ function loadRecent() {
   if (!storageOk) return [];
   try {
     const raw = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
-    return Array.isArray(raw) ? raw : [];
+    return Array.isArray(raw) ? raw.filter(g => g && typeof g.system === "string" && typeof g.file === "string") : [];
   } catch {
     return [];
   }
@@ -131,17 +134,20 @@ function placeholder(game) {
   box.className = "placeholder-inner";
   const label = String(game.label || game.system || "?");
   const short = label.split(/[\s/]+/u).map((word) => word[0]).join("").slice(0, 3).toUpperCase();
-  box.innerHTML = `<em>${short}</em><i>${(game.title || "?").slice(0, 1).toUpperCase()}</i>`;
+  const em = document.createElement("em"), initial = document.createElement("i");
+  em.textContent = short; initial.textContent = (game.title || "?").slice(0, 1).toUpperCase();
+  box.append(em, initial);
   return box;
 }
 
 function card(game) {
   const link = document.createElement("a");
   link.className = "card";
+  link.setAttribute("aria-label", `Voir la fiche de ${game.title}`);
   const system = (state.library?.systems ?? []).find((entry) => entry.id === game.system);
   // Console sans émulateur navigateur (core vide) → toujours via le launcher natif.
   const nativeOnly = Boolean(system && !system.core);
-  const preferLauncher = nativeOnly || LAUNCHER_PREFERRED.has(game.system);
+  const preferLauncher = nativeOnly;
   link.href = preferLauncher ? launcherUrl(game.system, game.file) : playUrl(game.system, game.file);
   link.title = nativeOnly
     ? `${game.title} — console jouable uniquement via le launcher natif (RetroArch)`
@@ -149,7 +155,7 @@ function card(game) {
       ? `${game.title} — ouvrir dans le launcher natif (recommandé)`
       : game.title;
   if (preferLauncher) {
-    link.addEventListener("click", () => {
+    link.addEventListener("auxclick", () => {
       // Le protocole kirbyretro:// peut ne pas être géré (launcher non installé,
       // Firefox sans autorisation…) : bandeau de secours discret, jamais bloquant.
       const fallback = nativeOnly ? null : playUrl(game.system, game.file);
@@ -207,6 +213,10 @@ function card(game) {
   sub.append(...bits);
   meta.append(title, sub);
 
+  link.addEventListener("click", (event) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault(); openDetails(game);
+  });
   link.append(cover, meta);
   return link;
 }
@@ -235,7 +245,7 @@ function sortGames(games) {
 function grid(games) {
   const container = document.createElement("div");
   container.className = "grid";
-  container.append(...sortGames(games).map(card));
+  container.append(...sortGames(games).slice(0, state.limit).map(card));
   return container;
 }
 
@@ -263,9 +273,11 @@ function chips() {
       const button = document.createElement("button");
       button.type = "button";
       button.className = `chip${state.system === item.id ? " active" : ""}`;
-      button.innerHTML = `${item.label}<span>${item.count}</span>`;
+      button.textContent = item.label;
+      const count = document.createElement("span"); count.textContent = item.count;
+      button.append(count); button.setAttribute("aria-pressed", String(state.system === item.id));
       button.addEventListener("click", () => {
-        state.system = item.id;
+        state.system = item.id; state.limit = 64;
         chips();
         render();
       });
@@ -342,11 +354,14 @@ function render() {
         .map((game) => ({ ...game, label: system.label }))
         .filter(
           (game) =>
-            !query ||
+            (state.region === "all" || game.region === state.region) &&
+            (state.platform === "all" || (state.platform === "browser" ? Boolean(system.core) : !system.core)) &&
+            (!state.favoritesOnly || favorites.has(gameKey(game))) &&
+            (!query ||
             normalizeText(game.title).includes(query) ||
             normalizeText(game.file).includes(query) ||
             normalizeText(game.region).includes(query) ||
-            normalizeText(game.label).includes(query),
+            normalizeText(game.label).includes(query)),
         );
       return { ...system, games };
     });
@@ -354,7 +369,10 @@ function render() {
   const shown = systems.reduce((sum, system) => sum + system.games.length, 0);
   const total = state.library.totalGames;
 
+  els.content.setAttribute("aria-busy", "false");
+  els.more.hidden = shown <= state.limit;
   if (!shown) {
+    document.getElementById("empty-title").textContent = total === 0 ? "Ta collection commence ici" : "Aucun jeu ne correspond";
     els.content.replaceChildren();
     els.empty.hidden = false;
     els.stats.textContent = total === 0 ? "Bibliothèque vide" : `Aucun résultat pour « ${state.query} »`;
@@ -362,7 +380,7 @@ function render() {
   }
 
   els.empty.hidden = true;
-  const filtered = state.system !== "all" || query || state.sort !== "default";
+  const filtered = state.system !== "all" || query || state.sort !== "default" || state.region !== "all" || state.platform !== "all" || state.favoritesOnly || shown > state.limit;
   const visibleSystems = systems.filter((system) => system.games.length);
   els.content.replaceChildren(
     ...(filtered
@@ -376,18 +394,22 @@ function render() {
 }
 
 async function boot() {
-  buildSkeleton();
+  els.skeleton.hidden = false; buildSkeleton();
   try {
-    const response = await fetch("/api/library");
+    const response = await fetch("/api/library", { signal: AbortSignal.timeout(15000) });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     state.library = await response.json();
   } catch (error) {
-    els.skeleton.remove();
+    els.skeleton.hidden = true;
+    els.content.setAttribute("aria-busy", "false");
+    els.content.replaceChildren();
+    const retry = document.createElement("button"); retry.className = "btn ghost";
+    retry.textContent = "Réessayer"; retry.addEventListener("click", boot); els.content.append(retry);
     els.stats.textContent = `Impossible de charger la bibliothèque (${error.message}).`;
     return;
   }
 
-  els.skeleton.remove();
+  els.skeleton.hidden = true;
   const covers = state.library.covers;
   if (covers) {
     els.footStats.textContent = `${covers.withCover} jaquette(s) · ${covers.withoutCover} sans image`;
@@ -397,15 +419,18 @@ async function boot() {
     els.sort.hidden = false;
   }
 
+  const regions = [...new Set(state.library.systems.flatMap(s => s.games.map(g => g.region)).filter(Boolean))].sort();
+  els.region.replaceChildren(new Option("Toutes les régions", "all"), ...regions.map(r => new Option(REGION_LABELS[r] || r, r)));
   paintHero();
   paintRecent();
   chips();
   render();
 }
 
+let searchTimer;
 els.search.addEventListener("input", (event) => {
-  state.query = event.target.value;
-  render();
+  state.query = event.target.value; state.limit = 64;
+  clearTimeout(searchTimer); searchTimer = setTimeout(render, 120);
 });
 
 els.sort?.addEventListener("change", (event) => {
@@ -426,4 +451,52 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
+const gameKey = game => `${game.system}/${game.file}`;
+let favorites;
+try { const saved = JSON.parse(localStorage.getItem("retro-favorites") || "[]"); favorites = new Set(Array.isArray(saved) ? saved.filter(x => typeof x === "string") : []); }
+catch { favorites = new Set(); }
+let detailGame;
+const dialog = document.getElementById("game-dialog");
+function paintFavorite() {
+  const active = favorites.has(gameKey(detailGame));
+  const button = document.getElementById("detail-favorite");
+  button.textContent = active ? "♥ Retirer des favoris" : "♡ Ajouter aux favoris";
+  button.setAttribute("aria-pressed", String(active));
+}
+function openDetails(game) {
+  detailGame = game;
+  const system = state.library.systems.find(s => s.id === game.system);
+  document.getElementById("detail-title").textContent = game.title;
+  document.getElementById("detail-system").textContent = system.label;
+  document.getElementById("detail-meta").textContent = [REGION_LABELS[game.region] || game.region, game.year, formatSize(game.size)].filter(Boolean).join(" · ");
+  document.getElementById("detail-file").textContent = game.file;
+  const image = document.getElementById("detail-cover");
+  image.hidden = !game.cover; image.removeAttribute("src"); if (game.cover) image.src = game.cover;
+  image.onerror = () => { image.hidden = true; };
+  const play = document.getElementById("detail-play"); play.hidden = !system.core;
+  play.href = playUrl(game.system, game.file);
+  const native = document.getElementById("detail-native"); native.href = launcherUrl(game.system, game.file);
+  native.textContent = LAUNCHER_PREFERRED.has(game.system) || !system.core ? "Ouvrir dans le client PC (recommandé)" : "Ouvrir dans le client PC";
+  native.onclick = () => setTimeout(() => showLauncherToast(game.title, system.core ? play.href : null), 1000);
+  paintFavorite(); dialog.showModal();
+}
+document.getElementById("detail-close").addEventListener("click", () => dialog.close());
+dialog.addEventListener("click", e => { if (e.target === dialog) { const r = dialog.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close(); } });
+document.getElementById("detail-favorite").addEventListener("click", () => {
+  const key = gameKey(detailGame); favorites.has(key) ? favorites.delete(key) : favorites.add(key);
+  try { localStorage.setItem("retro-favorites", JSON.stringify([...favorites])); } catch { /* session only */ }
+  paintFavorite(); render();
+});
+for (const name of ["all", "favorites"]) document.getElementById(`tab-${name}`).addEventListener("click", () => {
+  state.favoritesOnly = name === "favorites"; state.limit = 64;
+  document.getElementById("tab-all").setAttribute("aria-pressed", String(!state.favoritesOnly));
+  document.getElementById("tab-favorites").setAttribute("aria-pressed", String(state.favoritesOnly)); render();
+});
+for (const key of ["region", "platform"]) els[key].addEventListener("change", e => { state[key] = e.target.value; state.limit = 64; render(); });
+els.more.addEventListener("click", () => { state.limit += 64; render(); });
+document.getElementById("reset-filters").addEventListener("click", () => {
+  Object.assign(state, { system: "all", query: "", sort: "default", region: "all", platform: "all", favoritesOnly: false, limit: 64 });
+  els.search.value = ""; els.sort.value = "default"; els.region.value = els.platform.value = "all";
+  document.getElementById("tab-all").setAttribute("aria-pressed", "true"); document.getElementById("tab-favorites").setAttribute("aria-pressed", "false"); chips(); render();
+});
 boot();

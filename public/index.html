@@ -3,22 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Retro — kirbytrim.buzz</title>
+  <link rel="stylesheet" href="/assets/privacy/consent.css">
+  <title>Kirby Retro — Bibliothèque</title>
   <meta name="description" content="Bibliothèque rétro jouable directement dans le navigateur : NES, SNES, Game Boy, GBA, Nintendo 64, DS, PlayStation, Mega Drive et plus.">
   <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#7ec8e8">
+  <meta name="theme-color" content="#dce6f2">
   <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
   <link rel="apple-touch-icon" href="/favicon-192.png">
-  <link rel="stylesheet" href="/style.css?v=20261018b">
+  <link rel="stylesheet" href="/theme.css?v=20261205-ds">
+  <script src="/ds.js?v=20261205-ds"></script>
 </head>
-<body>
+<body class="library-page">
+  <a class="skip-link" href="#content">Aller aux jeux</a>
   <header class="top">
     <div class="wrap bar">
       <a class="brand" href="/">
         <img class="logo-img" src="/favicon.png" alt="">
         <span class="brand-text">
-          <strong>Retro</strong>
+          <strong>Kirby Retro</strong>
           <small>kirbytrim.buzz</small>
         </span>
       </a>
@@ -34,16 +37,17 @@
     <nav class="wrap filters" id="chips" aria-label="Filtrer par console"></nav>
   </header>
 
-  <main class="wrap">
+  <main class="wrap" id="library-main">
     <section class="hero" id="hero" hidden>
       <div class="hero-content">
-        <h1>Menu des jeux</h1>
+        <span class="eyebrow">Menu principal</span><h1>Kirby Retro</h1>
         <p>
-          Choisis une chaîne pour lancer un jeu — comme sur une Wii, directement dans le navigateur.
+          Retrouve ta collection, découvre un classique et reprends ta partie. Dans le navigateur, sur PC ou sur Android.
         </p>
-        <div class="hero-meta" id="hero-meta"></div>
+        <div class="hero-meta" id="hero-meta"></div><div class="hero-actions"><a class="btn" href="#content">Explorer les jeux ↓</a><a class="btn ghost" href="/client.html">Client PC</a><a class="btn ghost" href="/mobile.html">Sur mobile</a></div>
       </div>
     </section>
+    <div class="hinge" id="hinge" aria-hidden="true"></div>
 
     <section class="recent" id="recent" hidden>
       <div class="recent-head">
@@ -53,25 +57,30 @@
       <div class="recent-scroll" id="recent-list"></div>
     </section>
 
+    <div class="library-head"><h2>Ta bibliothèque</h2><span class="pad-hint" id="pad-hint">Flèches pour parcourir · Entrée pour ouvrir</span></div>
+    <div class="library-tabs" aria-label="Collection">
+      <button type="button" id="tab-all" aria-pressed="true">Tous les jeux</button>
+      <button type="button" id="tab-favorites" aria-pressed="false">♡ Favoris</button>
+    </div>
     <div class="toolbar">
       <p class="stats" id="stats"><span class="pulse"></span> Chargement de la bibliothèque…</p>
       <label class="visually-hidden" for="sort" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)">Trier</label>
-      <select class="sort-select" id="sort" aria-label="Trier les jeux" hidden>
+      <div class="filter-row"><label>Région<select id="region"><option value="all">Toutes les régions</option></select></label><label>Jouer sur<select id="platform"><option value="all">Tous les appareils</option><option value="browser">Navigateur</option><option value="native">Client natif requis</option></select></label><label>Tri<select class="sort-select" id="sort" aria-label="Trier les jeux" hidden>
         <option value="default">Tri par défaut</option>
         <option value="title">Titre A → Z</option>
         <option value="title-desc">Titre Z → A</option>
         <option value="year">Année (récent)</option>
         <option value="size">Taille</option>
-      </select>
+      </select></label></div>
     </div>
 
     <div class="grid skeleton-grid" id="skeleton" aria-hidden="true"></div>
 
-    <div id="content"></div>
+    <div id="content" tabindex="-1" aria-busy="true"></div><button type="button" class="btn ghost show-more" id="show-more" hidden>Afficher plus de jeux</button>
 
     <section class="empty" id="empty" hidden>
       <img class="empty-img" src="/favicon.png" alt="">
-      <h2>Rien à jouer ici</h2>
+      <h2 id="empty-title">Aucun jeu pour le moment</h2><p id="empty-help">Essaie un autre filtre ou ajoute un jeu à ta collection.</p><button type="button" class="btn ghost" id="reset-filters">Réinitialiser les filtres</button>
       <p>
         Dépose tes ROMs dans <code>roms/&lt;console&gt;/</code> sur le serveur,
         ou via la page <a href="/upload.html">Ajouter une ROM</a>.
@@ -98,7 +107,13 @@
     </div>
   </footer>
 
-  <script src="/app.js?v=20261018d" type="module"></script>
-  <script src="/warning.js?v=1" defer></script>
+  <dialog class="game-dialog" id="game-dialog" aria-labelledby="detail-title">
+    <button class="btn ghost dialog-close" id="detail-close" type="button" aria-label="Fermer la fiche">✕</button>
+    <div class="game-detail"><img class="detail-cover" id="detail-cover" alt="" hidden><div><span class="eyebrow" id="detail-system"></span><h2 id="detail-title"></h2><p class="detail-meta" id="detail-meta"></p><p class="detail-meta" id="detail-file"></p></div><div class="detail-actions"><a class="btn" id="detail-play">Jouer dans le navigateur</a><a class="btn ghost" id="detail-native">Ouvrir dans le client PC</a><button class="btn ghost" type="button" id="detail-favorite">♡ Ajouter aux favoris</button><a href="/client.html">Installer le client PC</a></div></div>
+  </dialog>
+  <script src="/navigation.js?v=20261205-ds" type="module"></script>
+  <script src="/app.js?v=20261022-fixes" type="module"></script>
+  <script src="/warning.js?v=20261021-modern2" defer></script>
+  <footer class="wrap"><a class="privacy-link" href="/assets/privacy/cookies.html">Cookies et stockages</a></footer>
 </body>
 </html>

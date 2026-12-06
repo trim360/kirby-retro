@@ -1,0 +1,11 @@
+[package]
+name = "retro-host"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Hôte libretro dans le processus Retro : charge un core, le fait tourner, expose les images et reçoit les touches"
+
+[dependencies]
+libloading = "0.8"
+libretro-sys = "0.1.1"
+thiserror = "2"

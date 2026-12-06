@@ -1,51 +1,18 @@
 <!doctype html>
 <html lang="fr">
 <head>
+  <link rel="stylesheet" href="/assets/privacy/consent.css">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Client PC (launcher) — Retro</title>
   <meta name="description" content="Télécharge Kirby Retro Launcher : joue à tes jeux DS, N64, PSX… en natif sur Windows et Linux (RetroArch, melonDS, DuckStation).">
   <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#7ec8e8">
+  <meta name="theme-color" content="#dce6f2">
   <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
   <link rel="apple-touch-icon" href="/favicon-192.png">
-  <link rel="stylesheet" href="/style.css?v=20261018b">
-  <style>
-    /* Styles spécifiques à la page client */
-    .dl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; margin-top: 1rem; }
-    .dl-card {
-      background: #f4fbff; border: 2px dashed #c5d8e4; border-radius: 14px;
-      padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: 0.55rem;
-    }
-    .dl-card strong { font-size: 1.04rem; color: var(--wii-blue-deep); }
-    .dl-card p { margin: 0; font-size: 0.88rem; color: var(--wii-muted); }
-    .dl-card .btn { align-self: flex-start; margin-top: auto; }
-    .dl-card.os-yours { border-style: solid; border-color: var(--wii-blue); background: #eaf7ff; box-shadow: 0 3px 0 #c0d0dc, 0 8px 20px #2a608018; }
-    .badge {
-      display: inline-block; background: var(--wii-blue); color: #fff; font-size: 0.72rem;
-      font-weight: 700; border-radius: 999px; padding: 0.12rem 0.6rem; margin-left: 0.4rem;
-      vertical-align: middle;
-    }
-    .steps ol { margin: 0.6rem 0 0; padding-left: 1.4rem; line-height: 1.75; }
-    .steps li { margin-bottom: 0.55rem; }
-    .steps code, .inline-code {
-      background: #eef6fb; border: 1px solid #cfe2ee; border-radius: 6px;
-      padding: 0.08rem 0.38rem; font-size: 0.87em; white-space: nowrap;
-    }
-    .steps pre {
-      background: #0f2233; color: #d8ecf7; padding: 0.75rem 1rem; border-radius: 10px;
-      overflow: auto; font-size: 0.84rem; line-height: 1.55; margin: 0.5rem 0 0.7rem;
-    }
-    .steps pre code { background: none; border: none; padding: 0; white-space: pre; }
-    details.faq { border-top: 1px solid #e2edf4; padding: 0.65rem 0; }
-    details.faq:first-of-type { border-top: none; }
-    details.faq summary { cursor: pointer; font-weight: 600; color: var(--wii-blue-deep); }
-    details.faq p, details.faq ul { margin: 0.5rem 0 0.2rem; color: var(--wii-muted); line-height: 1.65; }
-    .core-table { border-collapse: collapse; margin-top: 0.6rem; font-size: 0.88rem; }
-    .core-table th, .core-table td { border: 1px solid #d9e7f0; padding: 0.35rem 0.7rem; text-align: left; }
-    .core-table th { background: #eef6fb; color: var(--wii-blue-deep); }
-  </style>
+  <link rel="stylesheet" href="/theme.css?v=20261205-ds">
+  <script src="/ds.js?v=20261205-ds"></script>
 </head>
 <body>
   <header class="top">
@@ -68,61 +35,35 @@
         <a href="https://www.retroarch.com/" target="_blank" rel="noreferrer">RetroArch</a> ou un émulateur
         standalone (melonDS, DuckStation…). Les ROMs absentes se téléchargent automatiquement depuis le site.
       </p>
-      <p class="hint" style="margin-top:-2px">
-        <strong>Nouveau en 1.10.0 :</strong> avec un <strong>Dolphin Bar Mayflash</strong>, la <strong>Wiimote</strong>
-        est configurée automatiquement dans RetroArch — Wiimote réelle au port 1 et <strong>pointeur infrarouge</strong>
-        activés, comme dans Dolphin natif. Depuis 1.9.0 : la console Wii suit partout — <strong>Miis et langue importés</strong>
-        dans RetroArch, et les <strong>fichiers système Dolphin</strong> s'installent tout seuls (fini le bandeau
-        « codehandler.bin missing »). Depuis 1.8.2 : correctifs <strong>Linux</strong> (certificats SSL, RetroArch
-        Flatpak). Depuis 1.8.1 : versions <strong>exécutables autonomes</strong> — Python n'est plus à installer.
-        Et depuis 1.8.0 : <strong>sauvegardes détectées automatiquement</strong> puis <strong>importées au lancement</strong>.
-        <br><small>(1.7.0 : interface plus sobre. 1.6.0 : bouton <strong>SAUVEGARDES</strong>.)</small>
-      </p>
+      <div class="dl-grid">
+        <div class="dl-card" id="dl-installer">
+          <strong>Windows 10 / 11 : Retro Launcher 1.2.0 (installateur)</strong>
+          <p>L'installateur s'installe sans droits administrateur. Il peut télécharger RetroArch 1.22.2 et seulement les cores dont ta bibliothèque a besoin, depuis les serveurs officiels de libretro. Chaque fichier est vérifié par empreinte avant d'être utilisé. Il ne contient ni ROM ni BIOS.</p>
+          <a class="btn" href="/downloads/RetroLauncher-Setup-1.2.0.exe" download>Télécharger l'installateur (.exe)</a>
+          <p class="hint">SHA-256 : <code>1ff527bb75d57d6ecb6b8c63eec032afc0ce4bf7406cc329dc81df61b8ce03ff</code></p>
+          <p class="hint">Windows peut afficher un avertissement SmartScreen : l'installateur n'est pas signé par un certificat d'éditeur. Compare l'empreinte ci-dessus avant de continuer. Les mises à jour du launcher sont signées et reviennent à la version précédente si la nouvelle ne démarre pas.</p>
+        </div>
+        <div class="dl-card" id="dl-v3test">
+          <strong>Windows 10 / 11 : version de test V3 (sans installateur)</strong>
+          <p>Même programme que la 1.2.0, en simple .zip à décompresser. Il contient l'onglet « Lecteur (test) » (un core libretro 2D dans la fenêtre), première base de la V3. Expérimental : ne remplace pas l'installateur et ne se met pas à jour tout seul.</p>
+          <a class="btn" href="/downloads/retro-launcher-v3-test-windows-x64.zip" download>Télécharger la version de test (.zip)</a>
+        </div>
+      </div>
+      <p class="hint">Les liens <code>kirbyretro://</code> du site s'ouvrent dans ce launcher une fois installé. Ta configuration et tes ROMs actuelles sont reprises.</p>
+      <h3>Anciens clients</h3>
       <div class="dl-grid">
         <div class="dl-card" id="dl-win">
-          <strong>🪟 Windows 10 / 11</strong>
-          <p>Un seul fichier — télécharge et double-clique. <small>(Windows peut afficher « Windows a protégé
-          votre PC » : <em>Informations → Exécuter quand même</em>.)</small></p>
-          <a class="btn" href="/downloads/kirby-retro-launcher-1.10.0-windows.exe" download>⬇ Télécharger le launcher (.exe)</a>
+          <strong>Windows 10 / 11 : ancien client C++ / Qt 0.3.1</strong>
+          <p>Décompresse toute l’archive dans un dossier permanent, puis ouvre <code>kirby-retro-launcher-cpp.exe</code>. Les DLL et les dossiers plugins doivent rester à côté de l’exécutable.</p>
+          <a class="btn" href="/downloads/kirby-retro-launcher-cpp-0.3.1-windows.zip" download>Télécharger pour Windows (.zip)</a>
         </div>
         <div class="dl-card" id="dl-linux">
-          <strong>🐧 Linux</strong>
-          <p>Un seul fichier — rends-le exécutable, puis lance-le. <small><code class="inline-code">chmod +x …</code></small></p>
-          <a class="btn" href="/downloads/kirby-retro-launcher-1.10.0-linux" download>⬇ Télécharger le launcher (binaire)</a>
+          <strong>Linux — C++ / Qt 0.3.1</strong>
+          <p>Décompresse l’archive, puis lance <code>./lancer.sh</code>.</p>
+          <a class="btn" href="/downloads/kirby-retro-launcher-cpp-0.3.1-linux.tar.gz" download>Télécharger pour Linux (.tar.gz)</a>
         </div>
       </div>
-      <p class="hint">
-        Rien à installer à côté pour le launcher lui-même ; <strong>RetroArch + cores</strong> restent nécessaires
-        (gratuits) et sont détectés automatiquement. Version Python (si tu préfères) :
-        <a href="/downloads/kirby-retro-launcher-1.10.0.zip">.zip (Windows)</a> ·
-        <a href="/downloads/kirby-retro-launcher-1.10.0.tar.gz">.tar.gz (Linux)</a> — Python 3.10+ et tkinter requis.
-      </p>
-    </section>
-
-    <section class="panel" id="cpp">
-      <h2>🧪 Kirby Retro Launcher — version C++ (aperçu 0.2)</h2>
-      <p class="muted">
-        Réécriture du launcher en <strong>C++ / Qt</strong> (démarrage plus rapide, mêmes dossiers de config et
-        de ROMs) : c'est la version qu'on continue de faire évoluer. Encore <strong>en développement</strong> :
-        pas de sauvegardes ni de netplay pour l'instant — la version Python ci-dessus reste disponible pour ça.
-      </p>
-      <div class="dl-grid">
-        <div class="dl-card">
-          <strong>🪟 Windows 10 / 11</strong>
-          <p>Décompresse l'archive puis double-clique sur <code class="inline-code">kirby-retro-launcher-cpp.exe</code>.</p>
-          <a class="btn" href="/downloads/kirby-retro-launcher-cpp-0.2-windows.zip" download>⬇ Télécharger la 0.2 (.zip)</a>
-        </div>
-        <div class="dl-card">
-          <strong>🐧 Linux</strong>
-          <p>Décompresse puis lance <code class="inline-code">./lancer.sh</code>.</p>
-          <a class="btn" href="/downloads/kirby-retro-launcher-cpp-0.2-linux.tar.gz" download>⬇ Télécharger la 0.2 (.tar.gz)</a>
-        </div>
-      </div>
-      <p class="hint">Nouveau en 0.2 : détection RetroArch élargie sous Windows (dossier par défaut de
-      l'installateur officiel <code class="inline-code">C:\RetroArch-Win64</code>, Steam, version portable…),
-      un dossier suffit dans les Paramètres, et un <strong>diagnostic</strong> (Aide → Diagnostic…) liste
-      RetroArch, les cores et les émulateurs trouvés. Les deux versions partagent la même config
-      (<code class="inline-code">~/.config/KirbyRetroLauncher</code>) et le même dossier de ROMs.</p>
+      <p class="hint">Le client C++ reste disponible le temps de la transition : il n'installe ni RetroArch ni les cores. Les ROMs et la configuration existantes sont conservées. Les fonctions de synchronisation de sauvegardes et de netplay de l’ancien launcher ne sont pas intégrées au client C++ : utilise les menus de ton émulateur.</p>
     </section>
 
     <section class="panel" id="mobile">
@@ -136,7 +77,7 @@
       </p>
       <div class="dl-grid">
         <div class="dl-card">
-          <strong>🤖 Android — application (aperçu 0.4)</strong>
+          <strong>🤖 Android — application 0.7</strong>
           <p>Un vrai launcher dans le téléphone, comme sur PC : la bibliothèque, les ROMs
           téléchargées dans <code class="inline-code">KirbyRetroROMs/</code>, et le lancement
           dans RetroArch avec le core de la console.</p>
@@ -145,7 +86,8 @@
           la version « RetroArch Plus » du Play Store n'a pas l'accès aux fichiers, les jeux y
           resteraient sur un écran noir. Ouvre RetroArch une fois depuis son icône et accepte
           l'accès aux fichiers.</p>
-          <a class="btn" href="/downloads/kirby-retro-mobile-0.4.apk" download>⬇ Télécharger l'APK (0.4)</a>
+          <a class="btn" href="/downloads/kirby-retro-mobile-0.7.apk" download>⬇ Télécharger l'APK (0.7)</a>
+          <p class="hint">Mise à jour depuis la 0.5 : installe cette APK par-dessus. Depuis la 0.4, la signature différente nécessite de conserver tes paramètres avant de désinstaller l’ancienne application. Les ROMs du dossier partagé sont conservées.</p>
         </div>
         <div class="dl-card">
           <strong>🍎 iPhone / iPad</strong>
@@ -155,14 +97,17 @@
       </div>
     </section>
 
+    <section class="panel steps">
+      <h2>Android : boutons, pseudo et Wiimmfi</h2>
+      <p>Dans Kirby Retro 0.7 : <strong>Paramètres → Commandes, pseudo et Wiimmfi (DS)</strong>. Choisis ton pseudo, vérifie le dossier Configurations de RetroArch et applique le profil après avoir fermé RetroArch. Installe le core <strong>melonDS DS</strong> (distinct du core melonDS classique), puis relance le jeu.</p>
+      <p>Si tu utilisais le core melonDS classique, sauvegarde d’abord dans le jeu. Pour melonDS DS, copie les sauvegardes <code>.sav</code> dans son dossier de sauvegardes en <code>.srm</code>, en conservant les originaux. Les états instantanés de l’ancien core sont incompatibles.</p>
+      <p>Le profil affiche les commandes, conserve les autres réglages et propose Wiimmfi via Kaeru WFC en réseau indirect. Le mode indirect fonctionne sans accès root. Une déconnexion persistante nécessite le code d’erreur WFC et les logs du téléphone ; ce profil ne garantit pas la compatibilité de chaque ROM Android personnalisée.</p>
+    </section>
     <section class="panel steps" id="steps-win">
       <h2>🪟 Installation — Windows</h2>
       <ol>
         <li>
-          <strong>Télécharge le launcher</strong> (bouton .exe ci-dessus) et pose-le où tu veux
-          (ex. <code class="inline-code">Documents\</code>) — c'est un fichier unique, aucune installation.
-          Au premier lancement, Windows peut afficher un avertissement (fichier non signé) :
-          <em>Informations → Exécuter quand même</em>.
+          <strong>Télécharge l’archive Windows</strong> et décompresse tout son contenu dans un dossier permanent. Ouvre l’exécutable depuis ce dossier ; le lancer directement dans le ZIP ne fonctionne pas.
         </li>
         <li>
           <strong>Installe RetroArch</strong> — <a href="https://www.retroarch.com/" target="_blank" rel="noreferrer">retroarch.com</a>
@@ -172,12 +117,12 @@
         </li>
         <li>
           <strong>Lance le launcher</strong> — double-clic sur
-          <code class="inline-code">kirby-retro-launcher-1.10.0-windows.exe</code>. La fenêtre s'ouvre,
+          <code class="inline-code">kirby-retro-launcher-cpp.exe</code>. La fenêtre s'ouvre,
           la bibliothèque se charge et RetroArch est détecté automatiquement.
         </li>
         <li>
           <strong>(Recommandé) Associe les liens du site</strong> — dans le launcher :
-          <em>Paramètres → « Associer les liens kirbyretro:// »</em>.
+          <em>Options → « Associer les liens kirbyretro://… »</em>.
           Ensuite, le bouton <strong>« Launcher natif »</strong> du site ouvre directement le jeu,
           sans passer par une fenêtre de choix.
         </li>
@@ -193,9 +138,9 @@
       <h2>🐧 Installation — Linux</h2>
       <ol>
         <li>
-          <strong>Télécharge le launcher</strong> (bouton binaire ci-dessus), rends-le exécutable et lance-le :
-          <pre><code>chmod +x kirby-retro-launcher-1.10.0-linux
-./kirby-retro-launcher-1.10.0-linux</code></pre>
+          <strong>Décompresse l’archive Linux</strong>, puis lance le client depuis son dossier :
+          <pre><code>chmod +x lancer.sh
+./lancer.sh</code></pre>
           La bibliothèque se charge ; RetroArch et les cores sont détectés automatiquement : paquet système
           (dnf/apt/pacman), Flatpak, snap, portable — cores cherchés dans
           <code class="inline-code">~/.config/retroarch/cores</code>, <code class="inline-code">/usr/lib*/libretro</code>,
@@ -216,9 +161,9 @@ flatpak install flathub org.libretro.RetroArch</code></pre>
         </li>
         <li>
           <strong>(Recommandé) Associe les liens du site</strong> :
-          <pre><code>./kirby-retro-launcher-1.10.0-linux install-protocol</code></pre>
+          <pre><code>./lancer.sh --install-protocol</code></pre>
           Aucun droit root nécessaire. Tu peux aussi le faire via
-          <em>Paramètres → « Associer les liens kirbyretro:// »</em>.
+          <em>Options → « Associer les liens kirbyretro://… »</em>.
         </li>
         <li>
           <strong>Joue</strong> — double-clic sur un jeu : la ROM se télécharge dans
@@ -230,8 +175,8 @@ flatpak install flathub org.libretro.RetroArch</code></pre>
     <section class="panel">
       <h2>🎮 Cores conseillés (RetroArch)</h2>
       <p class="muted">
-        Le launcher te dit exactement ce qui manque : <code class="inline-code">run.sh doctor</code> /
-        <code class="inline-code">run.bat doctor</code>, ou <em>Paramètres → Diagnostic</em>.
+        Le launcher indique ce qui manque dans <em>Aide → Diagnostic…</em>,
+        ou avec <code class="inline-code">--diagnostic</code>.
       </p>
       <table class="core-table">
         <tr><th>Console</th><th>Core (Online Updater → Manage Cores)</th></tr>
@@ -249,13 +194,8 @@ flatpak install flathub org.libretro.RetroArch</code></pre>
       <h2>❓ Problèmes fréquents</h2>
 
       <details class="faq">
-        <summary>Sur Windows, la fenêtre <code class="inline-code">run.bat</code> se ferme aussitôt</summary>
-        <p>
-          C'est que Python n'est pas dans le PATH. Réinstalle Python depuis python.org en cochant
-          <strong>« Add python.exe to PATH »</strong>, puis relance <code class="inline-code">run.bat</code>.
-          Le script essaie automatiquement <code class="inline-code">python</code> puis le lanceur
-          <code class="inline-code">py</code>.
-        </p>
+        <summary>Le client Windows ne démarre pas</summary>
+        <p>Ferme l’ancienne version et extrais entièrement le ZIP. Conserve toutes les DLL et les dossiers <code>platforms</code>, <code>imageformats</code> et <code>tls</code> à côté de l’exécutable. Pour vérifier les émulateurs et les cores : <em>Aide → Diagnostic…</em>.</p>
       </details>
 
       <details class="faq">
@@ -270,7 +210,7 @@ flatpak install flathub org.libretro.RetroArch</code></pre>
         <summary>Le bouton « Launcher natif » du site ne fait rien (ou seulement dans Firefox)</summary>
         <p>
           Le navigateur ne sait pas encore quel programme ouvrir pour les liens
-          <code class="inline-code">kirbyretro://</code>. Fais une fois l'étape 5 de l'installation
+          <code class="inline-code">kirbyretro://</code>. Utilise Options → Associer les liens kirbyretro:// dans le client C++
           (<code class="inline-code">install-protocol</code>), et c'est réglé.
         </p>
         <p>
@@ -289,14 +229,14 @@ flatpak install flathub org.libretro.RetroArch</code></pre>
       <details class="faq">
         <summary>Sur Linux : « Aucun émulateur configuré » ou « core introuvable »</summary>
         <p>
-          Mets à jour le launcher en <strong>1.10.0</strong> : il détecte RetroArch installé par
+          Mets à jour le launcher en <strong>0.3.1</strong> : il détecte RetroArch installé par
           <code class="inline-code">dnf</code>, <code class="inline-code">apt</code>, <code class="inline-code">pacman</code>,
           Flatpak, snap ou en archive, et cherche les cores dans <code class="inline-code">~/.config/retroarch/cores</code>,
           <code class="inline-code">/usr/lib*/libretro</code> et le dossier déclaré dans
           <code class="inline-code">retroarch.cfg</code>.
         </p>
         <p>
-          Vérifie ensuite avec <code class="inline-code">./run.sh doctor</code> : il affiche les dossiers de cores
+          Vérifie ensuite avec <code class="inline-code">./lancer.sh --diagnostic</code> : il affiche les dossiers de cores
           explorés et les cores trouvés console par console. Il manque un core ? Dans RetroArch :
           <em>Online Updater → Manage Cores</em>, installe-le, relance le doctor.
         </p>
@@ -327,23 +267,7 @@ flatpak install flathub org.libretro.RetroArch</code></pre>
         </p>
       </details>
 
-      <details class="faq">
-        <summary>Comment jouer en ligne avec un ami ? (netplay)</summary>
-        <p>
-          Mets à jour le launcher en <strong>1.10.0</strong> chez vous deux, puis :
-        </p>
-        <ol>
-          <li>L'un de vous sélectionne le jeu et clique <strong>🌐 En ligne → Héberger</strong>.</li>
-          <li>Il clique <strong>📋 Copier</strong> et envoie l'adresse affichée (Tailscale / réseau local) à l'autre.</li>
-          <li>L'autre clique <strong>🌐 En ligne → Rejoindre</strong>, colle l'adresse et lance la partie.</li>
-        </ol>
-        <p>
-          Astuce : la case <strong>relais RetroArch</strong> (côté hôte) évite d'ouvrir un port — l'ami rejoint
-          alors via <em>RetroArch → Netplay</em> (actualise et cherche le pseudo de l'hôte, mot de passe optionnel).
-          Idéal sur NES, SNES, Mega Drive, GBA, PSX ; variable sur N64 ; pas disponible pour DS / Wii / PSP.
-          Il faut le même jeu chez les deux — le launcher télécharge les ROMs tout seul.
-        </p>
-      </details>
+
 
       <details class="faq">
         <summary>Où sont mes ROMs et ma configuration ?</summary>
@@ -364,14 +288,7 @@ flatpak install flathub org.libretro.RetroArch</code></pre>
         </p>
       </details>
 
-      <details class="faq">
-        <summary>Et macOS ?</summary>
-        <p>
-          Le code est compatible, mais l'association du protocole n'est pas automatisée.
-          Dans le README de l'archive, une section explique la petite manip Automator. Sinon,
-          le mode navigateur reste disponible pour toutes les consoles légères.
-        </p>
-      </details>
+
     </section>
 
     <section class="panel">
@@ -387,7 +304,7 @@ flatpak install flathub org.libretro.RetroArch</code></pre>
   <footer class="wrap foot">
     <div class="foot-row">
       <p><a href="/">← Retour à la bibliothèque</a> · <a href="/upload.html">Ajouter une ROM</a> · <a href="/licenses.html">licences</a> · <a href="#" onclick="event.preventDefault();window.avertissementLegal();">informations légales</a></p>
-      <p class="muted">Kirby Retro Launcher v1.10.0</p>
+      <p class="muted">Kirby Retro Launcher C++ 0.3.1</p>
     </div>
   </footer>
 
@@ -406,6 +323,8 @@ flatpak install flathub org.libretro.RetroArch</code></pre>
       else if (isLinux && lin) { lin.classList.add("os-yours"); lin.querySelector("strong").append(badge); }
     })();
   </script>
-  <script src="/warning.js?v=1" defer></script>
+  <script src="/warning.js?v=20261021-modern2" defer></script>
+  <script type="module" src="/client-updates.js?v=20261022-fixes"></script>
+  <footer class="wrap"><a class="privacy-link" href="/assets/privacy/cookies.html">Cookies et stockages</a></footer>
 </body>
 </html>

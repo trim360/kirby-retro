@@ -1,0 +1,15 @@
+[workspace]
+resolver = "2"
+members = ["crates/retro-core", "crates/retro-launcher", "crates/retro-publish", "crates/retro-vwifi", "crates/retro-dolphin", "crates/retro-host", "crates/retro-input"]
+
+[workspace.package]
+version = "1.2.0"
+edition = "2021"
+license = "UNLICENSED"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

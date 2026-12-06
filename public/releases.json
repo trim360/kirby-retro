@@ -1,0 +1,11 @@
+{
+  "launcher": {
+    "version": "1.2.0"
+  },
+  "cpp": {
+    "version": "0.3.1"
+  },
+  "android": {
+    "version": "0.7"
+  }
+}

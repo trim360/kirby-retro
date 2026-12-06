@@ -3,13 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="/assets/privacy/consent.css">
   <title>Ajouter une ROM — Retro</title>
   <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#7ec8e8">
+  <meta name="theme-color" content="#dce6f2">
   <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
   <link rel="apple-touch-icon" href="/favicon-192.png">
-  <link rel="stylesheet" href="/style.css?v=20261018b">
+  <link rel="stylesheet" href="/theme.css?v=20261205-ds">
+  <script src="/ds.js?v=20261205-ds"></script>
 </head>
 <body>
   <header class="top">
@@ -88,7 +90,9 @@
       element.className = `msg ${kind}`;
     };
 
-    const library = await fetch("/api/library").then((response) => response.json());
+    let library;
+    try { const r = await fetch("/api/library", { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error(`HTTP ${r.status}`); library = await r.json(); }
+    catch { setMessage(msg, "Catalogue indisponible. Recharge la page pour réessayer.", "err"); submit.disabled = true; coverRefresh.disabled = true; throw new Error("Catalogue indisponible"); }
     // Chaque morceau reste sous la limite Cloudflare (100 Mo). ?chunk=N (Mo) pour
     // tester/ajuster ; le serveur accepte 96 Mo max par morceau.
     const CHUNK_MB = Math.min(96, Math.max(2, Number(new URLSearchParams(location.search).get("chunk")) || 64));
@@ -111,7 +115,8 @@
       coverSystem.append(coverOption);
     }
 
-    tokenInput.value = localStorage.getItem("retro-upload-token") || "";
+    // Admin tokens stay in memory and are never persisted by this page.
+    try { localStorage.removeItem("retro-upload-token"); } catch { /* storage unavailable */ }
 
     const paintCovers = (covers) => {
       if (!covers) return;
@@ -128,6 +133,8 @@
       return new Promise((resolve, reject) => {
         const request = new XMLHttpRequest();
         request.open("POST", url);
+        request.timeout = 180000;
+        request.addEventListener("timeout", () => reject(new Error("Délai dépassé. Vérifie la connexion puis réessaie.")));
         request.setRequestHeader("x-upload-token", token);
         request.upload.addEventListener("progress", (progressEvent) => {
           if (progressEvent.lengthComputable) onLoaded(progressEvent.loaded);
@@ -149,8 +156,9 @@
       const file = fileInput.files?.[0];
       if (!token) return setMessage(msg, "Jeton manquant.", "err");
       if (!file) return setMessage(msg, "Choisis un fichier.", "err");
+      if (!file.size || file.size > library.maxUploadMb * 1048576) return setMessage(msg, `Choisis un fichier non vide de moins de ${library.maxUploadMb} Mo.`, "err");
 
-      localStorage.setItem("retro-upload-token", token);
+
       submit.disabled = true;
       progressWrap.hidden = false;
       progress.style.width = "0%";
@@ -209,7 +217,7 @@
     coverRefresh.addEventListener("click", async () => {
       const token = tokenInput.value.trim();
       if (!token) return setMessage(coverMsg, "Renseigne d'abord le jeton d'administration.", "err");
-      localStorage.setItem("retro-upload-token", token);
+
       coverRefresh.disabled = true;
       setMessage(coverMsg, "Lancement de la récupération…");
       try {
@@ -232,6 +240,7 @@
       }
     });
   </script>
-  <script src="/warning.js?v=1" defer></script>
+  <script src="/warning.js?v=20261021-modern2" defer></script>
+  <footer class="wrap"><a class="privacy-link" href="/assets/privacy/cookies.html">Cookies et stockages</a></footer>
 </body>
 </html>

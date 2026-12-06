@@ -14,13 +14,12 @@
  *   /healthz             → sonde Docker
  */
 import { createServer } from "node:http";
-import { createReadStream, createWriteStream } from "node:fs";
+import { createReadStream, constants as fsConstants } from "node:fs";
 import { createGzip, constants as zlibConstants } from "node:zlib";
-import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
-import { once } from "node:events";
+import { mkdir, readdir, readFile, realpath, open, link, rm, stat } from "node:fs/promises";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { timingSafeEqual } from "node:crypto";
+import { timingSafeEqual, createHash } from "node:crypto";
 
 import { openCatalog } from "./catalog.mjs";
 import { fetchMissingCovers, LIBRETRO_SYSTEMS, parseRomName } from "./covers.mjs";
@@ -90,6 +89,7 @@ const MIME = {
   ".webp": "image/webp",
   ".ico": "image/x-icon",
   ".wasm": "application/wasm",
+  ".woff2": "font/woff2",
   ".data": "application/octet-stream",
   ".zip": "application/zip",
   ".txt": "text/plain; charset=utf-8",
@@ -106,6 +106,8 @@ const mimeFor = (file) => MIME[extname(file).toLowerCase()] || "application/octe
  * sur N64 / NDS / PS1. Tout le site est same-origin, donc COEP ne casse rien.
  */
 const ISOLATION_HEADERS = {
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "same-origin",
   "Cross-Origin-Opener-Policy": "same-origin",
   "Cross-Origin-Embedder-Policy": "require-corp",
   "Cross-Origin-Resource-Policy": "same-origin",
@@ -173,7 +175,7 @@ async function sendFile(req, res, filePath, { immutable = false, maxAge = 300 } 
           : `public, max-age=${maxAge}`,
   };
 
-  if (!immutable && req.headers["if-none-match"] === etag) {
+  if (req.headers["if-none-match"] === etag) {
     res.writeHead(304, headers);
     return res.end();
   }
@@ -197,6 +199,7 @@ async function sendFile(req, res, filePath, { immutable = false, maxAge = 300 } 
         return res.end();
       }
       status = 206;
+      end = Math.min(end, info.size - 1);
       headers["Content-Range"] = `bytes ${start}-${end}/${info.size}`;
     }
   }
@@ -224,9 +227,9 @@ async function sendFile(req, res, filePath, { immutable = false, maxAge = 300 } 
     return;
   }
 
-  headers["Content-Length"] = String(end - start + 1);
+  headers["Content-Length"] = String(Math.max(0, end - start + 1));
   res.writeHead(status, headers);
-  if (req.method === "HEAD") return res.end();
+  if (req.method === "HEAD" || info.size === 0) return res.end();
   const stream = createReadStream(filePath, { start, end });
   stream.on("error", () => res.destroy());
   stream.pipe(res);
@@ -246,7 +249,13 @@ async function readLibraryMeta() {
 }
 
 /** Scanne le disque et met le catalogue SQLite à jour (fichiers ajoutés/retirés). */
-async function syncLibrary() {
+let scanPromise;
+function syncLibrary() {
+  if (!scanPromise) scanPromise = scanLibrary().finally(() => { scanPromise = null; });
+  return scanPromise;
+}
+
+async function scanLibrary() {
   const overrides = await readLibraryMeta();
   const rows = [];
 
@@ -283,6 +292,18 @@ async function syncLibrary() {
 }
 
 /** Catalogue au format attendu par le navigateur. */
+let libraryCache;
+let libraryPromise;
+async function cachedLibrary() {
+  if (libraryCache && Date.now() - libraryCache.at < 5000) return libraryCache;
+  if (!libraryPromise) libraryPromise = buildLibrary().then(value => {
+    const body = JSON.stringify(value);
+    libraryCache = { body, at: Date.now(), etag: `"${createHash("sha256").update(body).digest("hex")}"` };
+    return libraryCache;
+  }).finally(() => { libraryPromise = null; });
+  return libraryPromise;
+}
+
 async function buildLibrary() {
   await syncLibrary();
   const systems = [];
@@ -373,7 +394,7 @@ function startCoverJob({ systems = null } = {}) {
         games,
         coversDir: COVERS_DIR,
         cacheDir: INDEX_CACHE_DIR,
-        onCover: (system, file, info) => CATALOG.setCover(system, file, info),
+        onCover: (system, file, info) => { CATALOG.setCover(system, file, info); libraryCache = null; },
         log: (message) => console.log(`[covers] ${message}`),
       });
     } catch (error) {
@@ -408,6 +429,7 @@ function providedToken(req) {
   return Array.isArray(header) ? header[0] : header;
 }
 
+const activeUploads = new Set();
 async function handleUpload(req, res, url) {
   if (req.method !== "POST") return send(res, 405, "Utilise POST pour déposer une ROM.");
   if (!UPLOAD_TOKEN) return send(res, 403, "Dépôt désactivé : renseigne UPLOAD_TOKEN dans le .env.");
@@ -428,6 +450,10 @@ async function handleUpload(req, res, url) {
   await mkdir(dir, { recursive: true });
   const destination = join(dir, fileName);
   const temp = `${destination}.part`;
+  const root = await realpath(ROMS_DIR);
+  if (!(await realpath(dir)).startsWith(root + sep)) return send(res, 403, "Dossier invalide.");
+  if (activeUploads.has(destination)) return send(res, 409, "Un envoi de ce fichier est déjà en cours.");
+  if (await stat(destination).then(() => true).catch(() => false)) return send(res, 409, "Ce jeu existe déjà. Le fichier existant est conservé.");
 
   // Envoi par morceaux (contourne la limite de 100 Mo de Cloudflare) :
   // ?offset=N (octets déjà reçus) puis &done=1 sur le dernier morceau.
@@ -435,7 +461,7 @@ async function handleUpload(req, res, url) {
   const chunked = url.searchParams.has("offset");
   const offset = chunked ? Number(url.searchParams.get("offset") || "0") : 0;
   const done = !chunked || url.searchParams.get("done") === "1";
-  if (!Number.isInteger(offset) || offset < 0) return send(res, 400, "Offset invalide.");
+  if (!Number.isSafeInteger(offset) || offset < 0) return send(res, 400, "Offset invalide.");
 
   if (chunked && offset > 0) {
     const current = await stat(temp).then((info) => info.size).catch(() => 0);
@@ -448,27 +474,39 @@ async function handleUpload(req, res, url) {
   }
 
   const limit = (chunked ? CHUNK_MAX_MB : MAX_UPLOAD_MB) * 1024 * 1024;
-  const out = createWriteStream(temp, { flags: chunked && offset > 0 ? "a" : "w" });
-  let written = 0;
+  const totalLimit = MAX_UPLOAD_MB * 1024 * 1024;
+  const declared = Number(req.headers["content-length"]);
+  if (offset >= totalLimit || (Number.isFinite(declared) && (declared > limit || offset + declared > totalLimit))) {
+    return send(res, 413, `Fichier trop volumineux (max ${MAX_UPLOAD_MB} Mo).`);
+  }
+  if (activeUploads.has(destination)) return send(res, 409, "Un envoi de ce fichier est déjà en cours.");
+  activeUploads.add(destination);
   try {
+  let written = 0;
+  let out;
+  try {
+    // Refuse symlinks so an upload cannot truncate another persistent file.
+    out = await open(temp, fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_NOFOLLOW | (offset > 0 ? fsConstants.O_APPEND : fsConstants.O_TRUNC), 0o600);
     for await (const chunk of req) {
       written += chunk.length;
-      if (written > limit) {
-        out.destroy();
-        if (!chunked) await rm(temp, { force: true });
+      if (written > limit || offset + written > totalLimit) {
+        await out.truncate(offset);
         return send(res, 413, chunked
           ? `Morceau trop gros (max ${CHUNK_MAX_MB} Mo).`
           : `Fichier trop volumineux (max ${MAX_UPLOAD_MB} Mo).`);
       }
-      if (!out.write(chunk)) await once(out, "drain");
+      let position = 0;
+      while (position < chunk.length) {
+        const result = await out.write(chunk, position, chunk.length - position);
+        position += result.bytesWritten;
+      }
     }
-    await new Promise((resolveEnd, rejectEnd) => {
-      out.end((error) => (error ? rejectEnd(error) : resolveEnd()));
-    });
+    await out.sync();
   } catch (error) {
-    out.destroy();
-    await rm(temp, { force: true });
+    if (out) await out.truncate(offset).catch(() => {});
     throw error;
+  } finally {
+    await out?.close();
   }
 
   const total = offset + written;
@@ -476,7 +514,11 @@ async function handleUpload(req, res, url) {
     return sendJson(res, 200, { ok: true, offset: total });
   }
 
-  await rename(temp, destination);
+  if (!total) return send(res, 400, "Le fichier est vide.");
+  try { await link(temp, destination); }
+  catch (error) { if (error.code === "EEXIST") return send(res, 409, "Ce jeu existe déjà."); throw error; }
+  await rm(temp);
+  libraryCache = null;
   console.log(`[retro] dépôt : ${system.id}/${fileName} (${(total / 1048576).toFixed(1)} Mo)`);
 
   // La jaquette de ce jeu est récupérée en tâche de fond (sans bloquer la réponse).
@@ -490,6 +532,7 @@ async function handleUpload(req, res, url) {
     size: total,
     playUrl: `/play.html?system=${encodeURIComponent(system.id)}&file=${encodeURIComponent(fileName)}`,
   });
+  } finally { activeUploads.delete(destination); }
 }
 
 /* -------------------------------------------------------------- netplay/ICE */
@@ -550,7 +593,13 @@ const server = createServer(async (req, res) => {
       return await sendFile(req, res, join(PUBLIC_DIR, "favicon.png"), { maxAge: 86400 });
     }
     if (url.pathname === "/api/config") return sendJson(res, 200, siteConfig());
-    if (url.pathname === "/api/library") return sendJson(res, 200, await buildLibrary());
+    if (url.pathname === "/api/library") {
+      if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, "Utilise GET.");
+      const cached = await cachedLibrary();
+      const headers = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "private, no-cache", ETag: cached.etag };
+      if (req.headers["if-none-match"] === cached.etag) { res.writeHead(304, { ...ISOLATION_HEADERS, ...headers }); return res.end(); }
+      return send(res, 200, cached.body, headers);
+    }
     if (url.pathname === "/api/covers/status") return sendJson(res, 200, coverJobStatus());
 
     if (url.pathname === "/api/covers/refresh") {
@@ -579,7 +628,8 @@ const server = createServer(async (req, res) => {
     return await sendFile(req, res, safeJoin(PUBLIC_DIR, relative));
   } catch (error) {
     console.error("[retro] erreur :", error);
-    send(res, 500, "Erreur serveur.");
+    if (!res.headersSent) send(res, 500, "Erreur serveur.");
+    else res.destroy();
   }
 });
 

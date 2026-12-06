@@ -1,0 +1,17 @@
+[package]
+name = "retro-dolphin"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Dolphin officiel intégré à la fenêtre Retro : lancement caché, fenêtre possédée ou enfant, arrêt propre"
+
+[dependencies]
+thiserror = "2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_System_Threading",
+  "Win32_UI_WindowsAndMessaging",
+] }

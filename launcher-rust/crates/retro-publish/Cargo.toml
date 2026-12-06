@@ -1,0 +1,13 @@
+[package]
+name = "retro-publish"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Outil de publication : génère la clé de signature et signe le manifeste du launcher"
+
+[dependencies]
+base64 = "0.23"
+ed25519-dalek = "3"
+getrandom = "0.4"
+retro-core = { path = "../retro-core" }
+serde_json = "1"

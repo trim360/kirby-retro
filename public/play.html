@@ -3,13 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="/assets/privacy/consent.css">
   <title>Chargement… — Retro</title>
   <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#7ec8e8">
+  <meta name="theme-color" content="#dce6f2">
   <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
   <link rel="apple-touch-icon" href="/favicon-192.png">
-  <link rel="stylesheet" href="/style.css?v=20261018b">
+  <link rel="stylesheet" href="/theme.css?v=20261205-ds">
+  <script src="/ds.js?v=20261205-ds"></script>
 </head>
 <body>
   <header class="top">
@@ -43,6 +45,7 @@
       <button class="btn ghost sm" type="button" id="btn-reload">↻ Recharger</button>
       <button class="btn ghost sm" type="button" id="btn-reset" title="Vide le cache des jeux/cores et remet les réglages de l'émulateur à zéro — tes sauvegardes sont conservées">🧹 Cache &amp; réglages</button>
       <button class="btn ghost sm" type="button" id="btn-focus" title="Clique ici puis appuie sur un bouton de la manette">🎮 Activer manette</button>
+      <button class="btn ghost sm" type="button" id="btn-touchpad" hidden title="Affiche ou masque les boutons tactiles — mode « tout tactile » ou « mi-tactile mi-boutons »">👆 Tactile</button>
     </div>
 
     <div class="pad-panel" id="pad-panel">
@@ -209,17 +212,62 @@
       if (!gl) return { label: "indisponible", renderer: "", software: false, webgl2: false };
       const info = gl.getExtension("WEBGL_debug_renderer_info");
       const renderer = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL) || "") : "";
-      return {
+      const result = {
         label: gl2 ? "WebGL2" : "WebGL1",
         renderer: renderer || "masqué",
         software: /swiftshader|llvmpipe|softpipe|microsoft basic render/i.test(renderer),
         webgl2: Boolean(gl2),
       };
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
+      return result;
     }
 
     const gl = webglInfo();
     // Multi-thread uniquement en mode perf (forcer les threads sur DS en compat cassait melonDS)
-    const useThreads = mode === "perf" && threadsAvailable;
+    const useThreads = mode === "perf" && threadsAvailable && HEAVY.has(systemId);
+
+    /* -------------------- Boutons tactiles (mobile) --------------------
+       EmulatorJS ne montre le gamepad virtuel que si un toucher a été détecté
+       au lancement. Comme on démarre le jeu automatiquement (EJS_startOnLoaded),
+       cet événement n'a jamais lieu et les boutons restaient masqués sur mobile.
+       On les affiche nous-mêmes et on ajoute un bouton « Tactile / Boutons »
+       dans la barre d'outils, mémorisé par jeu (utile pour les jeux 100% au stylet). */
+    const isTouchDevice = (() => {
+      try {
+        if (navigator.maxTouchPoints > 0) return true;
+        if (window.matchMedia && window.matchMedia("(any-pointer:coarse)").matches) return true;
+      } catch { /* */ }
+      return "ontouchstart" in window;
+    })();
+
+    const touchPrefKey = (system, file) => `retro-touchpad-${system}/${file}`;
+
+    function loadTouchPref(system, file) {
+      try { return localStorage.getItem(touchPrefKey(system, file)); } catch { return null; }
+    }
+    function saveTouchPref(system, file, value) {
+      try { localStorage.setItem(touchPrefKey(system, file), value); } catch { /* */ }
+    }
+
+    function virtualGamepadVisible() {
+      const vg = window.EJS_emulator && window.EJS_emulator.virtualGamepad;
+      return Boolean(vg) && vg.style.display !== "none";
+    }
+
+    function applyTouchOpacity(value) {
+      document.documentElement.style.setProperty("--touch-opacity", value);
+      try { localStorage.setItem("retro-touch-opacity", value); } catch { /* optional preference */ }
+    }
+    function applyTouchButtons(show) {
+      const emu = window.EJS_emulator;
+      if (emu && typeof emu.toggleVirtualGamepad === "function") emu.toggleVirtualGamepad(show);
+      const btn = document.getElementById("btn-touchpad");
+      if (btn) {
+        btn.textContent = show ? "🎮 Boutons" : "👆 Tactile";
+        btn.classList.toggle("good", show);
+        btn.classList.toggle("ghost", !show);
+      }
+    }
 
     function numericId(str) {
       let hash = 0;
@@ -504,9 +552,15 @@
 
       // Console sans émulateur navigateur : panneau « launcher natif » et on s'arrête là.
       if (!system.core) return showNativeOnly(system, game);
+      // Fetch patched sources together; the existing loader still executes them in order.
+      for (const file of ["emulator.js", "nipplejs.js", "shaders.js", "storage.js", "gamepad.js", "GameManager.js", "socket.io.min.js", "compression.js"]) {
+        const preload = document.createElement("link"); preload.rel = "preload"; preload.as = "script";
+        preload.href = file === "emulator.js" ? "/ejs/data/src/emulator.js?v=20261021c" : `/ejs/data/src/${file}`;
+        document.head.append(preload);
+      }
 
       const modePill = document.getElementById("game-mode");
-      modePill.textContent = useThreads ? "multi-thread ⚡" : "compat 🛡️";
+      modePill.textContent = useThreads ? "multi-thread ⚡" : mode === "compat" ? "compat 🛡️" : "standard · léger";
       modePill.classList.add(useThreads ? "good" : "warn");
 
       const modeLink = document.getElementById("mode-link");
@@ -569,6 +623,25 @@
       }
 
       fillDiagnostic(system, config, netplayEnabled);
+
+      // Bouton « Tactile / Boutons » : uniquement sur écran tactile.
+      const touchpadBtn = document.getElementById("btn-touchpad");
+      if (isTouchDevice && touchpadBtn) {
+        touchpadBtn.hidden = false;
+        const label = document.createElement("label"); label.className = "touch-opacity";
+        label.textContent = "Opacité des boutons ";
+        const slider = document.createElement("input"); slider.type = "range"; slider.min = "0.25"; slider.max = "1"; slider.step = ".05";
+        slider.setAttribute("aria-label", "Opacité des commandes tactiles");
+        let opacity = .8; try { opacity = Number(localStorage.getItem("retro-touch-opacity")) || .8; } catch { /* default */ }
+        slider.value = Math.min(1, Math.max(.25, opacity)); applyTouchOpacity(slider.value);
+        slider.addEventListener("input", () => applyTouchOpacity(slider.value)); label.append(slider); toolbar.append(label);
+        touchpadBtn.addEventListener("click", () => {
+          const next = !virtualGamepadVisible();
+          applyTouchButtons(next);
+          saveTouchPref(systemId, fileName, next ? "on" : "off");
+        });
+      }
+
       pushRecent(game);
 
       setLoading("BIOS / ressources…");
@@ -595,6 +668,14 @@
       window.EJS_core = system.id;
       window.EJS_gameUrl = `/roms/${encodeURIComponent(system.id)}/${encodeURIComponent(game.file)}`;
       window.EJS_pathtodata = "/ejs/data/";
+      // Force le chargement des sources (src/*.js) au lieu du bundle minifié :
+      // nécessaire pour le netplay ET pour que nos correctifs (pseudo modifiable,
+      // gamepad tactile) s'appliquent, quel que soit l'état du netplay.
+      window.EJS_DEBUG_XX = true;
+      // Casser le cache « immutable » (1 an) du serveur sur emulator.js.
+      window.EJS_paths = {
+        "emulator.js": "/ejs/data/src/emulator.js?v=20261021c",
+      };
       window.EJS_gameName = game.title;
       window.EJS_gameID = numericId(`${system.id}/${game.file}`);
       // EJS_gameID doit être un nombre unique par ROM — obligatoire pour le netplay
@@ -602,7 +683,18 @@
       window.EJS_color = "#3a9fd8";
       window.EJS_backgroundColor = "#1a2830";
       window.EJS_volume = volume;
-      window.EJS_startOnLoaded = true;
+      window.EJS_startOnLoaded = false;
+      window.EJS_startButtonName = "Jouer maintenant";
+      window.EJS_ready = () => {
+        loading.hidden = true; toolbar.hidden = false;
+        const start = document.querySelector(".ejs_start_button");
+        if (start) {
+          start.setAttribute("role", "button"); start.tabIndex = 0;
+          start.addEventListener("keydown", event => {
+            if (event.key === "Enter" || event.key === " ") { event.preventDefault(); start.click(); }
+          });
+        }
+      };
       window.EJS_askBeforeExit = false;
       window.EJS_Buttons = {
         fullscreen: { visible: true },
@@ -621,10 +713,11 @@
 
       if (biosUrl) window.EJS_biosUrl = biosUrl;
 
-      if (useThreads) window.EJS_threads = true;
+      window.EJS_threads = useThreads;
+      // Use compatible graphics cores when WebGL2 is unavailable or software-rendered.
+      if (!gl.webgl2 || gl.software) window.EJS_forceLegacyCores = true;
       if (mode === "compat") {
         window.EJS_threads = false;
-        if (!gl.webgl2 || gl.software) window.EJS_forceLegacyCores = true;
       }
 
       if (!storageOk) {
@@ -633,7 +726,7 @@
       } else {
         window.EJS_cacheConfig = {
           enabled: true,
-          cacheMaxSizeMB: system.id === "nds" ? 768 : 512,
+          cacheMaxSizeMB: navigator.deviceMemory && navigator.deviceMemory <= 4 ? 128 : 384,
           cacheMaxAgeMins: 60 * 24 * 14,
         };
       }
@@ -658,14 +751,18 @@
         window.EJS_DEBUG_XX = true;
       }
 
+      let gameStarted = false;
       // Quand le jeu démarre : focus + manette + hide loader
       window.EJS_onGameStart = () => {
+        gameStarted = true; status.hidden = true;
         loading.hidden = true;
         toolbar.hidden = false;
         const el = document.getElementById("ejs");
         el.focus({ preventScroll: true });
         refreshPads();
         startPadPoll();
+        // Mobile : afficher les boutons tactiles (sauf si masqués pour ce jeu).
+        if (isTouchDevice) applyTouchButtons(loadTouchPref(systemId, fileName) !== "off");
       };
 
       const observer = new MutationObserver(() => {
@@ -676,20 +773,24 @@
         }
       });
       observer.observe(document.getElementById("ejs"), { childList: true, subtree: true });
+      window.addEventListener("pagehide", () => observer.disconnect(), { once: true });
       setTimeout(() => {
-        loading.hidden = true;
-        toolbar.hidden = false;
-        observer.disconnect();
+        if (!gameStarted && !document.querySelector(".ejs_start_button")) {
+          status.hidden = false;
+          status.textContent = "Le chargement prend plus de temps que prévu. Vérifie la connexion ou utilise Recharger / Mode compatibilité.";
+          toolbar.hidden = false;
+        }
       }, 45_000);
 
       const script = document.createElement("script");
-      script.src = "/ejs/data/loader.js";
+      script.src = "/ejs/data/loader.js?v=20261022";
       script.onerror = () => fail("Bundle EmulatorJS introuvable (scripts/fetch-ejs.sh).");
       document.body.append(script);
     }
 
     boot().catch((error) => fail(`Erreur : ${error.message}`));
   </script>
-  <script src="/warning.js?v=1" defer></script>
+  <script src="/warning.js?v=20261021-modern2" defer></script>
+  <footer class="wrap"><a class="privacy-link" href="/assets/privacy/cookies.html">Cookies et stockages</a></footer>
 </body>
 </html>

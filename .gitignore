@@ -34,3 +34,7 @@ android/local.properties
 node_modules/
 *.log
 .DS_Store
+
+# Rust (launcher-rust)
+launcher-rust/target/
+launcher-rust/dist/

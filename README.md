@@ -113,7 +113,40 @@ Le lecteur reste donc en mode minifié (plus rapide) et bascule à la demande :
 Serveur : conteneur `netplay` (projet `work/netplay/`), écoute en local sur `3010`, exposé sur
 `netplay.kirbytrim.buzz` (WebSocket via le tunnel Cloudflare).
 
-## Client PC — Kirby Retro Launcher (`launcher/`)
+## Client PC Windows : Retro Launcher 1.2.0 (`launcher-rust/`)
+
+Client natif en **Rust** (egui/eframe), servi sur **`/client.html`** avec un installateur Windows qui
+s'installe sans droits administrateur. Il reprend la bibliothèque du site, télécharge les ROMs manquantes
+et lance les jeux dans RetroArch.
+
+- **Composants** : RetroArch 1.22.2 est épinglé par SHA-256 dans le manifeste. Les cores viennent de l'index
+  officiel libretro (CRC32). Un RetroArch déjà installé est repris tel quel.
+- **Mises à jour signées** : le manifeste (`/launcher/manifest.json`) est signé en Ed25519 et porte un numéro de
+  séquence qui ne peut que croître. Si la nouvelle version ne démarre pas, le client revient à la précédente.
+- **Onglets** : Bibliothèque, Wi-Fi virtuel (parties DS à distance, expérimental), Lecteur (test), Composants,
+  Téléchargements, Paramètres, Diagnostic, Mises à jour.
+- **Aucune ROM ni BIOS n'est fourni.**
+
+Base de la V3 (branche de test, expérimentale) :
+
+| Crate | État vérifié |
+|---|---|
+| `retro-dolphin` | Dolphin officiel lancé caché, sa fenêtre de rendu collée sur la fenêtre Retro (fenêtre possédée par défaut, fenêtre enfant en secours). Testé avec Wii Play Motion et Mario Kart Wii (menus). |
+| `retro-host` | Hôte libretro pour cores **2D logiciels**, joué dans l'onglet Lecteur. Testé avec le core 2048. Pas de son, pas de rendu matériel (3D). |
+| `retro-input` | Sondage des manettes en lecture seule (XInput, HID) et détection des branchements. Aucune manette ni Wiimote testée physiquement pour l'instant. |
+
+Compilation (Rust, cible Windows) :
+
+```bash
+cd launcher-rust
+cargo test --workspace
+cargo build --release -p retro-launcher
+```
+
+L'installateur se construit avec Inno Setup (`installer/retro-launcher.iss`, `ISCC /DAppVersion=1.2.0`).
+Le manifeste se signe avec `retro-publish build` (la clé privée reste hors du dépôt).
+
+## Ancien client PC : Kirby Retro Launcher Python (`launcher/`)
 
 Launcher natif multiplateforme (Python + Tkinter, sans dépendance) servi sur **`/client.html`** :
 
@@ -129,8 +162,8 @@ Launcher natif multiplateforme (Python + Tkinter, sans dépendance) servi sur **
 - **manette Wii** : avec un Dolphin Bar Mayflash, le launcher configure RetroArch automatiquement
   au lancement (Wiimote réelle au port 1, recherche continue, **pointeur IR**) — la fenêtre
   *Paramètres → Manette Wii…* vérifie l'accès au dongle et propose la règle udev si besoin ;
-- portage **C++/Qt 6** en cours dans `launcher-cpp/` (mêmes serveurs, même config) — la version
-  Python reste la version livrée le temps du portage.
+- portage **C++/Qt 6** en cours dans `launcher-cpp/` (mêmes serveurs, même config) — le client Rust
+  ci-dessus est désormais le client recommandé sur Windows.
 
 ## Client mobile (`public/mobile.html` + `android/`)
 
